@@ -96,13 +96,14 @@ type TermOption struct {
 	Label string `json:"label"`
 }
 
-// CatalogQuery 目录筛选条件（Department/TermCode/Campus/Instructor 支持多值并集）。
+// CatalogQuery 目录筛选条件（Department/TermCode/Campus/Instructor/Teacher 支持多值并集）。
 type CatalogQuery struct {
 	Keyword    string
 	Department []string
 	TermCode   []string
 	Campus     []string
 	Instructor []string
+	Teacher    []string // 卡片身份教师姓名，完全一致才命中；Instructor 是包含匹配，且会带出合授课程
 	HasReview  bool
 	SortBy     string
 	Page       int
@@ -128,6 +129,22 @@ func normalizeMulti(values []string) []string {
 		}
 	}
 	return out
+}
+
+// normalizeTeacherNames 把教师姓名转成 course_instructor.normalized_name 的写法。
+// 未传姓名返回 nil（不筛选）；传了但归一化后全为空时返回空切片（不命中任何课程）。
+func normalizeTeacherNames(values []string) []string {
+	raw := normalizeMulti(values)
+	if len(raw) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(raw))
+	for _, value := range raw {
+		if name := Normalize(value); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // CatalogPage 目录分页结果。
@@ -192,6 +209,7 @@ func ListCatalogContext(ctx context.Context, q CatalogQuery) (CatalogPage, error
 		TermCode:     normalizeMulti(q.TermCode),
 		Campus:       normalizeMulti(q.Campus),
 		Instructor:   normalizeMulti(q.Instructor),
+		TeacherNames: normalizeTeacherNames(q.Teacher),
 		HasReview:    q.HasReview,
 		SortBy:       q.SortBy,
 		Page:         page,

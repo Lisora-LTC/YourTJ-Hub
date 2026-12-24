@@ -38,6 +38,13 @@ listCourses:
           items:
             type: string
           description: Teacher name matched against course_instructor name, normalized name, pinyin, and initials. May repeat or be comma-separated; OR-joined (union) within this field.
+      - name: teacher
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+          description: Full name of the course card's own teacher (the returned teacherName). Matches exactly, ignoring case, spacing, and punctuation, and excludes courses the teacher only co-teaches. Teachers sharing a name are all returned; use teacherId to tell them apart. May repeat or be comma-separated; OR-joined (union) within this field.
       - name: onlyWithReviews
         in: query
         schema:

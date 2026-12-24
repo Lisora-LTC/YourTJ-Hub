@@ -28688,6 +28688,7 @@ export interface operations {
                 term?: string[];
                 campus?: string[];
                 instructor?: string[];
+                teacher?: string[];
                 onlyWithReviews?: boolean;
                 sortBy?: string;
                 page?: number;

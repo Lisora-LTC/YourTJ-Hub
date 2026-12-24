@@ -12,6 +12,8 @@
 
 `Current`：Web 与 Flutter 提供课程目录、详情、课评和收藏。课程卡以课程代码与身份教师组合唯一定位，
 评价归属 `course_id`，教学班评价可用 `offeringId` 聚焦。院系、学期、校区和教师支持多选，同字段内取并集。
+课程目录 JSON API 的 `instructor` 按姓名、拼音或首字母包含匹配，会带出合授课程；`teacher` 只返回身份教师
+姓名完全一致的课程卡，同名教师一并返回，由 `teacherId` 区分。目录页面暂未使用 `teacher`。
 Flutter 目录行与筛选行共用一套 chip 规范：可见高度 = `type.meta` + 上下 4dp、圆角 `--gf-radius-selector`（8），
 目录行组内 gap 6、组间距 12（≥2×），首个学期、`+n` 计数与下拉箭头合并在同一个 disclosure chip（学期与单学期卡片
 同色，展开后换成收起文案与向上箭头并把其余学期排进内层 6dp wrap，换行以组为单位）；chip 行统一按 44dp 命中高度排，

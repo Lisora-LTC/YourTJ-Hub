@@ -420,6 +420,57 @@ func termCodes(terms []TermEntity) []string {
 	return codes
 }
 
+// TestListCoursesTeacherExact Teacher 过滤：只返回卡片身份教师姓名完全一致的课程，
+// 不带出姓名相近的教师，也不带出该教师只是参与合授的课程。
+func TestListCoursesTeacherExact(t *testing.T) {
+	conn := setupCourseRepTest(t)
+	zhang := createTestInstructor(t, conn, "张三", "张三", "zhangsan", "zs")
+	zhangLonger := createTestInstructor(t, conn, "张三丰", "张三丰", "zhangsanfeng", "zsf")
+	li := createTestInstructor(t, conn, "李四", "李四", "lisi", "ls")
+
+	card := func(code string, teacherID uint64, lecturers ...uint64) uint64 {
+		t.Helper()
+		c := Entity{PrimaryCode: code, TeacherId: teacherID, Name: "课程" + code, Status: StatusVisible}
+		if err := conn.Create(&c).Error; err != nil {
+			t.Fatalf("create course: %v", err)
+		}
+		for _, id := range lecturers {
+			linkCourseInstructor(t, conn, c.Id, id)
+		}
+		return c.Id
+	}
+	first := card("300001", zhang, zhang)
+	second := card("300002", zhang, zhang)
+	card("300001", zhangLonger, zhangLonger)
+	liCard := card("300003", li, li, zhang) // 李四的课，张三参与合授
+
+	cases := []struct {
+		name  string
+		names []string
+		want  []uint64
+	}{
+		{"one teacher returns all own cards", []string{"张三"}, []uint64{second, first}},
+		{"several teachers are a union", []string{"张三", "李四"}, []uint64{liCard, second, first}},
+		{"partial name does not match", []string{"张"}, nil},
+		{"empty set matches nothing", []string{}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, total, err := ListCourses(ListCourseQuery{TeacherNames: tc.names, Size: 50})
+			if err != nil {
+				t.Fatalf("ListCourses err = %v", err)
+			}
+			ids := make([]uint64, 0, len(got))
+			for _, c := range got {
+				ids = append(ids, c.Id)
+			}
+			if total != int64(len(tc.want)) || !slices.Equal(ids, tc.want) {
+				t.Fatalf("ids = %v total = %d, want %v", ids, total, tc.want)
+			}
+		})
+	}
+}
+
 // TestListCoursesLikeEscaping Instructor 的 LIKE 通配符（%/_）被转义：输入 % 只按字面匹配，不会命中全部课程。
 func TestListCoursesLikeEscaping(t *testing.T) {
 	conn := setupCourseRepTest(t)

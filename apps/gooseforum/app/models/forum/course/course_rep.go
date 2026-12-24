@@ -82,6 +82,7 @@ type ListCourseQuery struct {
 	TermCode     []string // 学期（通过 offering 关联，多值取并集）
 	Campus       []string // 校区（通过 offering 关联，多值取并集）
 	Instructor   []string // 教师姓名包含（%v% LIKE course_instructor.name/归一化/拼音/首字母，多值取并集）
+	TeacherNames []string // 卡片身份教师的归一化姓名，完全一致才命中（多值取并集）；nil 不筛选，空切片无匹配
 	HasReview    bool     // 仅看有评价（course_review_stats.review_count > 0）
 	SortBy       string   // 排序：rating 按评分降序（零评分排末尾）；其它值/空串见 ListCourses 排序分支
 	Page         int
@@ -103,6 +104,9 @@ func ListCoursesContext(ctx context.Context, q ListCourseQuery) (entities []Enti
 		return
 	}
 	if q.CandidateIDs != nil && len(q.CandidateIDs) == 0 {
+		return []Entity{}, 0, nil
+	}
+	if q.TeacherNames != nil && len(q.TeacherNames) == 0 {
 		return []Entity{}, 0, nil
 	}
 
@@ -149,6 +153,13 @@ OR EXISTS (
 	WHERE course_offering.course_id = course.id AND course_offering.deleted_at IS NULL AND course_offering.status = ?
 	  AND `+condSQL+`
 )`, baseArgs...)
+	}
+	if len(q.TeacherNames) > 0 {
+		teachers := instructorBuilder().WithContext(ctx).
+			Where(queryopt.In("normalized_name", q.TeacherNames)).
+			Where(queryopt.IsNull("deleted_at")).
+			Select("id")
+		b = b.Where("course.teacher_id IN (?)", teachers)
 	}
 	if q.HasReview {
 		b = b.Where(`EXISTS (SELECT 1 FROM course_review_stats WHERE course_review_stats.course_id = course.id AND course_review_stats.review_count > 0 AND course_review_stats.deleted_at IS NULL)`)

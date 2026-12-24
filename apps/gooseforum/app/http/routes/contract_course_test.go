@@ -512,6 +512,53 @@ func TestCourseListInstructorHTTPContract(t *testing.T) {
 	assertCourseIDSet(t, list, 42, 46)
 }
 
+// TestCourseListTeacherHTTPContract teacher 只返回身份教师姓名完全一致的课程卡，
+// 不像 instructor 那样带出姓名相近的教师或只是参与合授的课程。
+func TestCourseListTeacherHTTPContract(t *testing.T) {
+	conn, router := setupCourseContractTest(t)
+	seedCourseContractData(t, conn)
+	seedCourseFilterData(t, conn)
+	// 42、46 是张三的卡；45 是李四的卡，张三参与合授；47 是张三丰的卡。
+	similar := course.InstructorEntity{Id: 203, Name: "张三丰", NormalizedName: "张三丰"}
+	if err := conn.Create(&similar).Error; err != nil {
+		t.Fatalf("create instructor 张三丰: %v", err)
+	}
+	for courseID, teacherID := range map[uint64]uint64{42: 201, 46: 201, 45: 202} {
+		if err := conn.Model(&course.Entity{}).Where("id = ?", courseID).Update("teacher_id", teacherID).Error; err != nil {
+			t.Fatalf("set teacher of course %d: %v", courseID, err)
+		}
+	}
+	other := course.Entity{Id: 47, PrimaryCode: "200003", TeacherId: 203, Name: "有机化学", Status: course.StatusVisible}
+	if err := conn.Create(&other).Error; err != nil {
+		t.Fatalf("create course 47: %v", err)
+	}
+	if err := conn.Create(&course.OfferingInstructorEntity{OfferingId: 904, InstructorId: 201, Role: "lecturer"}).Error; err != nil {
+		t.Fatalf("create co-teacher link: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name  string
+		query url.Values
+		want  []uint64
+	}{
+		{"exact name", url.Values{"teacher": {"张三"}}, []uint64{42, 46}},
+		{"spacing is ignored", url.Values{"teacher": {" 张 三 "}}, []uint64{42, 46}},
+		{"repeated values are a union", url.Values{"teacher": {"张三", "李四"}}, []uint64{42, 45, 46}},
+		{"combines with other filters", url.Values{"teacher": {"张三"}, "onlyWithReviews": {"1"}}, []uint64{46}},
+		{"unknown teacher", url.Values{"teacher": {"张"}}, nil},
+		{"name without letters matches nothing", url.Values{"teacher": {"--"}}, nil},
+		{"blank value is not a filter", url.Values{"teacher": {" "}}, []uint64{42, 45, 46, 47}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := serveCourseGet(router, "/api/forum/courses?"+tc.query.Encode())
+			if rec.Code != http.StatusOK {
+				t.Fatalf("course list teacher status = %d, want 200: %s", rec.Code, rec.Body.String())
+			}
+			assertCourseIDSet(t, decodeCourseList(t, rec), tc.want...)
+		})
+	}
+}
+
 func TestCourseListSortByRatingHTTPContract(t *testing.T) {
 	conn, router := setupCourseContractTest(t)
 	seedCourseContractData(t, conn)

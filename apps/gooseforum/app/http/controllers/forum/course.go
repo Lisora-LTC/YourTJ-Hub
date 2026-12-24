@@ -77,6 +77,7 @@ type CourseListReq struct {
 	TermCode        []string `form:"term"`
 	Campus          []string `form:"campus"`
 	Instructor      []string `form:"instructor"`
+	Teacher         []string `form:"teacher"`
 	OnlyWithReviews string   `form:"onlyWithReviews"`
 	SortBy          string   `form:"sortBy"`
 	Page            int      `form:"page"`
@@ -86,7 +87,8 @@ type CourseListReq struct {
 // CourseListJSON 课程目录 JSON API（公开只读，供前端异步加载与后续移动端使用）。
 // page/size 越界值按 service 归一化处理（page>=1、1<=size<=50），
 // OpenAPI 契约（listCourses page/size description）已声明该 clamp 行为。
-// Department/TermCode/Campus/Instructor 支持重复参数多值（并集）。
+// Department/TermCode/Campus/Instructor/Teacher 支持重复参数多值（并集）；
+// Teacher 只匹配课程卡的身份教师，姓名须完全一致（忽略大小写、空白与标点）。
 func CourseListJSON(req component.BetterRequest[CourseListReq]) component.Response {
 	pageData, err := courseservice.ListCatalogContext(req.GinContext.Request.Context(), courseservice.CatalogQuery{
 		Keyword:    strings.TrimSpace(req.Params.Keyword),
@@ -94,6 +96,7 @@ func CourseListJSON(req component.BetterRequest[CourseListReq]) component.Respon
 		TermCode:   req.Params.TermCode,
 		Campus:     req.Params.Campus,
 		Instructor: req.Params.Instructor,
+		Teacher:    req.Params.Teacher,
 		HasReview:  parseBoolLike(req.Params.OnlyWithReviews),
 		SortBy:     strings.TrimSpace(req.Params.SortBy),
 		Page:       req.Params.Page,
